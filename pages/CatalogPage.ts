@@ -10,11 +10,16 @@ export class CatalogPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.searchInput = page.getByPlaceholder(/search/i).or(page.locator('input[type="search"]'));
-    this.searchButton = page.getByRole('button', { name: /search/i });
+
+    // USER'S DOM-SPECIFIC SELECTORS: Highly reliable and precise
+    this.searchInput = page.locator('#search-query');
+    this.searchButton = page.locator('button[type="submit"], .btn-search, button:has-text("Search")').first();
+
     this.emptyStateMessage = page.getByText(/no results found/i);
     this.clearFiltersButton = page.getByRole('button', { name: /clear filters/i });
-    this.productTitles = page.locator('.card .card-title, .card h5');
+
+    // Target the specific element that holds the product name text
+    this.productTitles = page.locator('.card-title, h5.card-title, .product-name');
   }
 
   async goto() {
@@ -27,7 +32,7 @@ export class CatalogPage {
     await this.searchInput.fill(term);
     await this.searchButton.click();
 
-    // Wait for EITHER the results to appear OR the empty state to appear.
+    // Auto-wait for EITHER the results to appear OR the empty state to appear.
     // This prevents hanging if the search returns 0 results.
     await Promise.race([
       this.productTitles.first().waitFor({ state: 'visible', timeout: 5000 }),
@@ -51,8 +56,7 @@ export class CatalogPage {
   }
 
   async assertSearchResultsContain(term: string) {
-    await expect(this.productTitles.first()).toBeVisible({ timeout: 5000 });
-    const firstProductName = await this.productTitles.first().textContent();
-    expect(firstProductName?.toLowerCase()).toContain(term.toLowerCase());
+    // NATIVE ASSERTION: Auto-retries, handles case-insensitivity and whitespace natively.
+    await expect(this.productTitles.first()).toContainText(term, { ignoreCase: true });
   }
 }

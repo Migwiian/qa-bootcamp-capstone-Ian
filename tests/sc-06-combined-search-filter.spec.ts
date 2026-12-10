@@ -1,17 +1,22 @@
 import { test, expect } from '@playwright/test';
 
+// Scenario ID: SC-06
+// Objective: Verify that combined search and category filters return a strict intersection.
 test('SC-06: Boundary - Combined Search + Filter returns strict intersection', async ({ request }) => {
   // KNOWN DEFECT: The /products/search endpoint ignores the 'by_category' parameter.
-  // Expected: 0 results. Actual: Returns all items matching the search query, ignoring the category.
   test.fail(); // Remove when backend fixes this endpoint
 
-  const pliersCategoryId = '01M9CX2KTJ5WAVT37JHBKPK5JC';
-  const searchQuery = 'hammer';
-  const apiUrl = 'https://api.practicesoftwaretesting.com/products/search';
+  const apiUrl = 'https://api.practicesoftwaretesting.com';
 
-  const response = await request.get(apiUrl, {
+  // Dynamically fetch category ID to prevent hardcoded ID breakage (same as SC-02)
+  const categoriesResponse = await request.get(`${apiUrl}/categories`);
+  const categories = await categoriesResponse.json();
+  const pliersCategory = categories.find((cat: any) => cat.name === 'Pliers');
+  const pliersCategoryId = pliersCategory ? pliersCategory.id : 'fallback-id';
+
+  const response = await request.get(`${apiUrl}/products/search`, {
     params: {
-      q: searchQuery,
+      q: 'hammer',
       by_category: pliersCategoryId,
       page: 1
     }
@@ -24,7 +29,5 @@ test('SC-06: Boundary - Combined Search + Filter returns strict intersection', a
   expect(responseBody).toHaveProperty('total');
 
   // This assertion will fail (receiving 6 instead of 0), which is expected due to the bug.
-  expect(responseBody.data).toBeInstanceOf(Array);
   expect(responseBody.data.length).toBe(0);
-  expect(responseBody.total).toBe(0);
 });

@@ -2,35 +2,40 @@ import { Page, Locator, expect } from '@playwright/test';
 
 export class CatalogPage {
   readonly page: Page;
-
   readonly searchInput: Locator;
   readonly searchButton: Locator;
   readonly emptyStateMessage: Locator;
   readonly clearFiltersButton: Locator;
-  readonly productCards: Locator;
+  readonly productTitles: Locator;
 
   constructor(page: Page) {
     this.page = page;
-
-    // Resilient locator chain: tries placeholder first, falls back to input type
     this.searchInput = page.getByPlaceholder(/search/i).or(page.locator('input[type="search"]'));
     this.searchButton = page.getByRole('button', { name: /search/i });
-
     this.emptyStateMessage = page.getByText(/no results found/i);
     this.clearFiltersButton = page.getByRole('button', { name: /clear filters/i });
-
-    this.productCards = page.locator('[data-testid="product-card"], .product-card, .products article');
+    this.productTitles = page.locator('.card .card-title, .card h5');
   }
 
   async goto() {
     await this.page.goto('/');
-    // Ensure SPA has fully hydrated and network requests have settled
-    await this.page.waitForLoadState('networkidle');
+    // domcontentloaded is instant and reliable for SPAs. networkidle causes hangs.
+    await this.page.waitForLoadState('domcontentloaded');
   }
 
   async searchFor(term: string) {
     await this.searchInput.fill(term);
     await this.searchButton.click();
+
+    // Wait for EITHER the results to appear OR the empty state to appear.
+    // This prevents hanging if the search returns 0 results.
+    await Promise.race([
+      this.productTitles.first().waitFor({ state: 'visible', timeout: 5000 }),
+      this.emptyStateMessage.waitFor({ state: 'visible', timeout: 5000 })
+    ]).catch(() => {
+      // Fallback: if neither appears in 5s, just wait 1s and proceed
+      this.page.waitForTimeout(1000);
+    });
   }
 
   async assertEmptyStateVisible() {
@@ -42,6 +47,12 @@ export class CatalogPage {
   }
 
   async assertNoProductCardsDisplayed() {
-    await expect(this.productCards).toHaveCount(0);
+    await expect(this.productTitles).toHaveCount(0);
+  }
+
+  async assertSearchResultsContain(term: string) {
+    await expect(this.productTitles.first()).toBeVisible({ timeout: 5000 });
+    const firstProductName = await this.productTitles.first().textContent();
+    expect(firstProductName?.toLowerCase()).toContain(term.toLowerCase());
   }
 }

@@ -18,14 +18,14 @@
 | **Cross-Browser/Mobile Matrix** | Brief implies standard modern desktop browser (Chrome). Visual regression across devices is excluded. |
 | **Authentication/Session Boundaries** | Search/filter/sort are public features. We verify they are publicly accessible (no login required), but session expiry and role-based access testing are excluded. |
 
-## 3. Documented Assumptions
-| # | Unclear Point | Working Assumption |
+## 3. Documented Assumptions & Verified Facts
+| # | Unclear Point | Status & Working Assumption |
 | :--- | :--- | :--- |
-| **A1** | Empty Search Results | UI shows “No results found” + clear filters action. |
-| **A2** | Out-of-Stock Items | Included by default, labeled “Out of stock” on product card. |
-| **A3** | Sort Tie-Breaking | Stable secondary sort (e.g., Product ID ascending) for duplicate prices/names. |
-| **A4** | Live Pagination | Offset pagination is used. If we observe natural catalog shifts during testing, we will document them as informational findings, not defects. |
-| **A5** | Test Environment | Live production UI + public API only; no staging environment is available. |
+| **A1** | Empty Search Results | **VERIFIED (PO):** UI shows a clear message, never a blank page. |
+| **A2** | Out-of-Stock Items | **ASSUMPTION:** Included by default, labeled “Out of stock” on product card. |
+| **A3** | Sort Tie-Breaking | **ASSUMPTION (PO Deferred):** Stable secondary sort (e.g., Product ID ascending) for duplicate prices/names. |
+| **A4** | Live Pagination | **ASSUMPTION:** Offset pagination is used. Natural catalog shifts during testing are documented as informational findings, not defects. |
+| **A5** | Test Environment | **ASSUMPTION:** Live production UI + public API only; no staging environment is available. |
 
 ## 4. Risks
 | # | Risk | Likelihood | Impact | Test Idea |
@@ -43,18 +43,18 @@
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **SC-01** | **Positive:** Search by product name | 1. Enter "hammer" in search box.<br>2. Submit.<br>3. Observe UI.<br>4. Verify API `GET /products/search?q=hammer`. | All returned items contain "hammer" in name. UI count matches API `total`. | Brief | UI & API | Yes |
 | **SC-02** | **Positive:** Filter by category | 1. Select "Pliers" category.<br>2. Observe UI.<br>3. Verify API `GET /products?by_category=<id>`. | All items belong to "Pliers" category. | Brief | UI & API | Yes |
-| **SC-03** | **Boundary:** Price slider vs. catalog max | 1. Drag UI slider to max.<br>2. Note slider cap value.<br>3. Call API `GET /products?sort=price,desc&page=1`. | **UI Limitation:** Slider caps at ~$200.<br>**Data Integrity:** API returns items >$200 (e.g., Thor Hammer $1100). | Brief + Exploration | UI & API | Yes |
-| **SC-04** | **Negative:** Zero results (Empty State) | 1. Enter "xyz123nonexistent".<br>2. Submit.<br>3. Observe UI. | UI displays "No results found" + "Clear filters" action. Not a blank grid. | Brief + A1 | UI | Yes |
-| **SC-05** | **Negative:** Basic Security Injection | 1. Enter `<script>alert(1)</script>`.<br>2. Submit.<br>3. Inspect DOM.<br>4. Check API response. | **UI:** Input rendered as text (`&lt;script&gt;`), not executed.<br>**API:** Returns 400/422 or empty set. No 5xx or data dump. | Assumption (Safe testing) | UI & API | Yes |
-| **SC-06** | **Boundary:** Combined Search + Filter | 1. Enter "hammer".<br>2. Select "Pliers" category.<br>3. Observe results.<br>4. Verify API `GET /products/search?q=hammer&by_category=<id>`. | 0 results (strict intersection).<br>*Documentation Gap:* Note which endpoint UI calls (`/products/search` vs `/products?q=...`). | Brief + API Docs | UI & API | Yes |
-| **SC-07** | **Edge Case:** Sort stability (Ties) | 1. Sort by Price (Low→High).<br>2. Identify duplicate price point.<br>3. Refresh page.<br>4. Verify order. | Relative order of duplicate-price items is stable.<br>*Manual only:* Requires deterministic seed data for automation. | A3 | UI | No |
+| **SC-03** | **Boundary:** Price slider vs. catalog max | 1. Drag UI slider to max.<br>2. Note slider cap value.<br>3. Call API `GET /products?sort=price,desc&page=1`. | **UI Limitation:** Slider caps at ~$200.<br>**Data Integrity:** API returns items >$200 (e.g., Thor Hammer $1100). PO confirmed boundaries are inclusive. | Brief + Exploration + PO | UI & API | Yes |
+| **SC-04** | **Negative:** Zero results (Empty State) | 1. Enter "xyz123nonexistent".<br>2. Submit.<br>3. Observe UI. | UI displays "No results found" + "Clear filters" action. Not a blank grid. | **Product Owner's answers** | UI | Yes |
+| **SC-05** | **Negative:** Basic Security Injection | 1. Enter `<script>alert(1)</script>`.<br>2. Submit.<br>3. Inspect DOM.<br>4. Check API response. | **UI:** Input rendered as text (`&lt;script&gt;`), not executed. PO confirmed special chars must not break page.<br>**API:** Returns 400/422 or empty set. | Assumption + PO | UI & API | Yes |
+| **SC-06** | **Boundary:** Combined Search + Filter | 1. Enter "hammer".<br>2. Select "Pliers" category.<br>3. Observe results.<br>4. Verify API `GET /products/search?q=hammer&by_category=<id>`. | 0 results (strict intersection). PO confirmed all filters apply together. *Note endpoint used.* | **PO** + API Docs | UI & API | Yes |
+| **SC-07** | **Edge Case:** Sort stability (Ties) | 1. Sort by Price (Low→High).<br>2. Identify duplicate price point.<br>3. Refresh page.<br>4. Verify order. | Relative order of duplicate-price items is stable. *Manual only:* Requires deterministic seed data for automation. | A3 | UI | No |
 
 ## 6. Test Data and Environment
 - **Environment:** Live production site (`https://practicesoftwaretesting.com/`) and live API (`https://api.practicesoftwaretesting.com/`). Browser: Latest Chrome (Desktop).
 - **Test Data Strategy:** Because the live catalog changes during the week, we will **never hard-code a product count or a product ID**. 
   - We will use known, stable **Category IDs** (e.g., Pliers: `01M9CX2KTJ5WAVT37JHBKPK5JC`). We will verify these IDs via `GET /categories` before the test run.
   - Assertions will rely on **relative properties** (e.g., "all returned items contain the query term", "price is within the requested range") rather than exact counts.
-- **Rate Limiting Safeguard:** Automation scripts will include a 500ms delay between API calls to respect live site thresholds and prevent accidental blocking.
+- **Rate Limiting & Performance Safeguard:** Automation scripts will include a 500ms delay between API calls to respect live site thresholds. We will also include a lightweight, non-blocking check to ensure API response time is <2000ms, satisfying the PO's definition of "quick" without performing aggressive load testing.
 
 ## 7. Release Criteria
 - **SHIP:** All P0 scenarios pass. Core search, filter, and sort work as documented. No High/Critical defects.
@@ -67,5 +67,5 @@
 ## 8. Test Execution Log (Template)
 | Date | Scenario ID | Tester | Result (Pass/Fail/Blocked) | Notes / Defect ID |
 | :--- | :--- | :--- | :--- | :--- |
-| YYYY-MM-DD | SC-01 | [Name] | | |
-| YYYY-MM-DD | SC-02 | [Name] | | |
+| YYYY-MM-DD | SC-04 | [Name] | Fail (Expected) | Known defect: blank screen instead of clear message. Marked with `test.fail()`. |
+| YYYY-MM-DD | SC-06 | [Name] | | |

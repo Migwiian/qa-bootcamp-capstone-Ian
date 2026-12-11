@@ -69,3 +69,24 @@ Run these steps in order from a terminal.
 
 - `npm run check`: checks your `.env` and that you can reach the Toolshop API.
 - `npm test`: runs the Playwright tests in `tests/`.
+## How to Run the Tests
+1. `npm ci`
+2. `npx playwright install chromium`
+3. `npx playwright test`
+
+## What the Suite Covers
+This suite automates the core search, filter, and sort functionality for Toolshop Release 2.4.
+- **Automated UI Tests:** Search by name (SC-01), Empty state handling (SC-04).
+- **Automated API Tests:** Category filtering (SC-02), Combined search + filter intersection (SC-06).
+- **Smoke Test:** Homepage load verification.
+
+## What the Suite Does Not Cover
+- Performance/Load testing (excluded per live-site constraints).
+- Cross-browser/mobile responsiveness (not decided for this release).
+- Destructive security testing (excluded per live-site constraints).
+- Manual scenarios not yet automated: Price slider boundary (SC-03), Security injection (SC-05), Sort stability (SC-07).
+
+## Known Defects (Expected Failures)
+The following tests are marked with `test.fail()` because they document verified product bugs:
+- **SC-04 (UI):** The live site displays a blank grid instead of a "No results found" message for zero-result searches.
+- **SC-06 (API):** The `/products/search` endpoint ignores the `by_category` parameter, returning non-intersection results.
